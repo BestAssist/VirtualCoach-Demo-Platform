@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: virtualcoach
+      POSTGRES_PASSWORD: virtualcoach123
+      POSTGRES_DB: virtualcoach
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U virtualcoach"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend-core:
+    build:
+      context: ./backend-core
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      DATABASE_URL: postgresql://virtualcoach:virtualcoach123@postgres:5432/virtualcoach
+      PORT: 3001
+      AI_FEEDBACK_URL: http://ai-feedback:8000
+      NODE_ENV: development
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai-feedback:
+        condition: service_started
+    volumes:
+      - ./backend-core:/app
+      - /app/node_modules
+
+  ai-feedback:
+    build:
+      context: ./ai-feedback
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-your-key-here}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - ./ai-feedback:/app
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: http://localhost:3001
+      VITE_WS_URL: http://localhost:3001
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend-core
+
+volumes:
+  postgres_data:
+
