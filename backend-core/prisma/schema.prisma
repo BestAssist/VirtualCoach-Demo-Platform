@@ -1,0 +1,65 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  sessions  Session[]
+  licenses  License[]
+}
+
+model Session {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  startTime   DateTime @default(now())
+  endTime     DateTime?
+  duration    Int      @default(0) // in seconds
+  transcript  String?
+  
+  metrics     SessionMetrics?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SessionMetrics {
+  id              String   @id @default(uuid())
+  sessionId       String   @unique
+  session         Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  eyeContact      Float
+  pace            String
+  pauses          Int
+  engagement      Float
+  facialKeypoints Json
+  createdAt       DateTime @default(now())
+}
+
+model License {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String
+  user           User     @relation(fields: [userId], references: [id])
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model UsageMetrics {
+  id          String   @id @default(uuid())
+  userId      String
+  sessionId   String?
+  minutes     Int
+  feature     String   // 'roleplay', 'practice_mirror', etc.
+  createdAt   DateTime @default(now())
+}
+
